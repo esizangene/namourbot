@@ -40,7 +40,7 @@ def save_connection(conn, connection):
             connection["id"],
             connection["user"]["id"],
             int(bool(connection.get("is_enabled"))),
-            int(bool(rights.get("can_reply"))),
+            int(bool(connection.get("can_reply", rights.get("can_reply")))),
             int(time.time()),
         ),
     )
