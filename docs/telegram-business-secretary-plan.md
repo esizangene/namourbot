@@ -2,30 +2,30 @@
 
 ## Task 1 — Establish safe branch and baseline
 - [x] Create feature/telegram-business-secretary from main.
-- [ ] Inspect full repository tree and current dependency/CI configuration.
+- [x] Inspect repository tree, current dependency configuration, and existing aiogram polling architecture.
 - [ ] Record baseline syntax/test status without modifying live bot configuration.
 
 ## Task 2 — Add isolated Business state and conversation storage
-- [ ] Add SQLite schema for Business connections and per-chat history.
-- [ ] Implement permission/state helpers and bounded history operations.
-- [ ] Add unit tests for active/revoked connections, can_reply, and cross-chat isolation.
+- [x] Add SQLite schema for Business connections and per-chat history.
+- [x] Implement permission/state helpers and bounded history operations.
+- [x] Add unit tests for connection state, can_reply, revocation, bounded history, and cross-chat isolation (committed; local helper-level tests run).
 
 ## Task 3 — Integrate Telegram Business updates
-- [ ] Handle business_connection updates and persist current state.
-- [ ] Handle business_message updates only.
-- [ ] Ignore bot-originated messages, non-text messages initially, inaccessible chats, and unauthorized connections.
-- [ ] Reply using the matching business_connection_id.
+- [x] Handle business_connection updates and persist current state.
+- [x] Handle business_message updates only.
+- [x] Ignore bot/owner-originated messages and require active connection plus can_reply; non-text messages are not handled.
+- [x] Reply using the matching business_connection_id.
 
 ## Task 4 — General-purpose AI secretary
-- [ ] Add a dedicated system prompt for a general secretary, not a dating-only assistant.
-- [ ] Reuse existing OpenAI-compatible provider configuration.
-- [ ] Keep bounded per-chat context and match the sender's language where practical.
-- [ ] Fail closed on missing credentials, revoked permission, or provider errors.
+- [x] Add a dedicated general-purpose secretary prompt, not dating-only.
+- [x] Reuse existing OpenAI-compatible provider configuration.
+- [x] Keep bounded per-connection/per-chat context and instruct language matching.
+- [x] Fail closed on missing credentials, revoked permission, or provider errors.
 
 ## Task 5 — Verification and review
 - [ ] Run Python compile checks and unit tests in an isolated test database.
 - [ ] Review handler ordering and ensure existing bot flows are unchanged.
-- [ ] Document BotFather/Telegram Business setup steps and limitations.
+- [x] Document BotFather/Telegram Business setup steps and limitations.
 - [ ] Report exact tests and any unverified behavior.
 
 ## Task 6 — Stop before live rollout
