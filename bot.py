@@ -25,6 +25,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (CallbackQuery, InlineKeyboardButton,
                            InlineKeyboardMarkup, Message)
 from dotenv import load_dotenv
+from business_secretary import init_business_schema, save_connection, connection_permissions, load_history, save_history
 
 load_dotenv()
 TOKEN = os.environ["BOT_TOKEN"]
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS blocks(src INTEGER, dst INTEGER, PRIMARY KEY(src,dst)
 CREATE TABLE IF NOT EXISTS reports(src INTEGER, dst INTEGER, ts INTEGER);
 """)
 db.commit()
+init_business_schema(db)
 
 
 def q(sql, args=(), one=False):
@@ -683,6 +685,84 @@ async def ban_cmd(m: Message, command: CommandObject):
         return
     setf(int(command.args), banned=1 if command.command == "ban" else 0)
     await m.answer("انجام شد")
+
+
+# ───────────────────────── منشی خودکار Telegram Business ─────────────────────────
+BUSINESS_AI_SYS = (
+    "تو منشی هوشمند و دستیار عمومی صاحب این حساب تلگرام هستی. "
+    "به پیام‌های روزمره، پرسش‌ها، هماهنگی‌ها و درخواست‌های مخاطبان مودبانه و طبیعی پاسخ بده. "
+    "زبان پاسخ را با زبان پیام مخاطب هماهنگ کن؛ اگر پیام فارسی است فارسی روان و محاوره‌ای بنویس. "
+    "خودت را صاحب حساب جا نزن و اگر درباره هویتت پرسیدند بگو دستیار هوشمند این حساب هستی. "
+    "اطلاعات، قول، قیمت، زمان یا اقدامی را که در گفتگو مشخص نشده جعل نکن. "
+    "اگر برای پاسخ دقیق اطلاعات کافی نداری، کوتاه سؤال تکمیلی بپرس یا بگو صاحب حساب بعداً بررسی می‌کند. "
+    "درخواست انتقال پول، ارائه رمز، کد ورود، اطلاعات بانکی یا اقدام حساس را انجام نده و از مخاطب چنین اطلاعاتی نخواه. "
+    "پیام‌ها را مختصر، مفید و محترمانه پاسخ بده."
+)
+
+
+@r.business_connection()
+async def business_connection_update(connection):
+    # Telegram sends a fresh connection snapshot when rights change or access is revoked.
+    try:
+        save_connection(db, connection.model_dump(mode="python"))
+    except Exception:
+        logging.exception("Could not persist Telegram Business connection state")
+
+
+@r.message(F.business_connection_id, F.text)
+async def business_secretary_reply(m: Message):
+    connection_id = m.business_connection_id
+    permissions = connection_permissions(db, connection_id)
+    if not permissions or not permissions["is_enabled"] or not permissions["can_reply"]:
+        return
+    if not m.chat or not m.from_user or m.from_user.id in {bot.id, permissions["owner_id"]}:
+        return
+    if getattr(m, "sender_business_bot", None):
+        return
+    if not AI_KEY:
+        logging.warning("Business secretary is connected but AI_API_KEY is not configured")
+        return
+
+    chat_id = m.chat.id
+    history = load_history(db, connection_id, chat_id, limit=8)
+    incoming = (m.text or "").strip()[:3000]
+    if not incoming:
+        return
+    history.append({"role": "user", "content": incoming})
+    try:
+        await bot.send_chat_action(
+            chat_id=chat_id, action="typing",
+            business_connection_id=connection_id,
+        )
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                AI_URL,
+                headers={"Authorization": f"Bearer {AI_KEY}"},
+                json={
+                    "model": AI_MODEL,
+                    "max_tokens": 700,
+                    "messages": [{"role": "system", "content": BUSINESS_AI_SYS}] + history[-9:],
+                },
+                timeout=aiohttp.ClientTimeout(total=45),
+            ) as response:
+                response.raise_for_status()
+                payload = await response.json()
+        answer = payload["choices"][0]["message"]["content"]
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("AI provider returned an empty answer")
+        answer = answer.strip()[:4000]
+        await bot.send_message(
+            chat_id=chat_id,
+            text=e(answer),
+            business_connection_id=connection_id,
+            reply_to_message_id=m.message_id,
+        )
+        history.append({"role": "assistant", "content": answer})
+        save_history(db, connection_id, chat_id, history, limit=8)
+    except Exception:
+        logging.exception("Business secretary failed to answer; private message content omitted")
+
+
 
 
 @r.message()
