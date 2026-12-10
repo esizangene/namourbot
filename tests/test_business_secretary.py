@@ -19,7 +19,7 @@ class BusinessSecretaryTests(unittest.TestCase):
     def test_connection_permission_is_saved(self):
         save_connection(self.db, {
             "id": "conn-a", "user": {"id": 100}, "is_enabled": True,
-            "rights": {"can_reply": True},
+            "can_reply": True, "rights": {},
         })
         self.assertEqual(
             connection_permissions(self.db, "conn-a"),
@@ -47,6 +47,15 @@ class BusinessSecretaryTests(unittest.TestCase):
         })
         state = connection_permissions(self.db, "conn-a")
         self.assertEqual((state["is_enabled"], state["can_reply"]), (0, 0))
+
+
+    def test_top_level_can_reply_is_honored(self):
+        save_connection(self.db, {
+            "id": "conn-top", "user": {"id": 101}, "is_enabled": True,
+            "can_reply": False, "rights": {"can_reply": True},
+        })
+        state = connection_permissions(self.db, "conn-top")
+        self.assertFalse(state["can_reply"])
 
     def test_history_isolated_by_connection_and_chat(self):
         save_history(self.db, "conn-a", 200, [{"role": "user", "content": "one"}])
