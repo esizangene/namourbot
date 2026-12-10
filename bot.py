@@ -709,7 +709,7 @@ async def business_connection_update(connection):
         logging.exception("Could not persist Telegram Business connection state")
 
 
-@r.message(F.business_connection_id, F.text)
+@r.business_message(F.text)
 async def business_secretary_reply(m: Message):
     connection_id = m.business_connection_id
     permissions = connection_permissions(db, connection_id)
