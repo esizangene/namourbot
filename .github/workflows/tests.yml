@@ -3,10 +3,12 @@ name: Namour tests
 on:
   push:
     branches:
-      - feature/telegram-business-secretary
+      - "**"
   pull_request:
     branches:
       - main
+      - feature/telegram-business-secretary
+      - hardening/business-secretary-guardrails
 
 jobs:
   python-checks:
