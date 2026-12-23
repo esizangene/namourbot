@@ -46,7 +46,7 @@ Turn Namour into a general-purpose AI secretary that a person can connect to the
 1. Business connection updates are stored and revocation disables replies.
 2. Incoming business messages are ignored unless their connection is active, can_reply is true, and the owner explicitly opted in.
 3. Duplicate Telegram updates never generate duplicate replies; daily AI usage cannot exceed the configured connection quota.
-3. Replies use the same business_connection_id and target chat.
-4. Context is isolated by connection and chat.
-5. Existing normal bot flows remain unaffected.
-6. Tests cover permission checks, revocation, history isolation, message filtering, and reply payload construction.
+4. Replies use the same business_connection_id and target chat.
+5. Context is isolated by connection and chat.
+6. Existing normal bot flows remain unaffected.
+7. Tests cover permission checks, revocation, history isolation, message filtering, and reply payload construction.
