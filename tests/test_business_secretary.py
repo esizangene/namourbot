@@ -69,6 +69,8 @@ class BusinessSecretaryTests(unittest.TestCase):
         self.assertEqual((state["can_reply"], state["auto_reply_enabled"]), (0, 0))
 
     def test_history_isolated_by_connection_and_chat(self):
+        self.add_connection("conn-a")
+        self.add_connection("conn-b")
         save_history(self.db, "conn-a", 200, [{"role": "user", "content": "one"}])
         save_history(self.db, "conn-a", 201, [{"role": "user", "content": "two"}])
         save_history(self.db, "conn-b", 200, [{"role": "user", "content": "three"}])
@@ -77,6 +79,7 @@ class BusinessSecretaryTests(unittest.TestCase):
         self.assertEqual(load_history(self.db, "conn-b", 200)[0]["content"], "three")
 
     def test_history_is_bounded_and_invalid_entries_are_discarded(self):
+        self.add_connection("conn-a")
         items = [{"role": "user", "content": str(i)} for i in range(12)]
         items.extend([{"role": "system", "content": "bad"}, "bad"])
         save_history(self.db, "conn-a", 200, items, limit=6)
