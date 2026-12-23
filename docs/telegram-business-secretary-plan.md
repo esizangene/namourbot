@@ -7,8 +7,8 @@
 
 ## Task 2 — Add isolated Business state and conversation storage
 - [x] Add SQLite schema for Business connections and per-chat history.
-- [x] Implement permission/state helpers and bounded history operations.
-- [x] Add unit tests for connection state, can_reply, revocation, bounded history, and cross-chat isolation (committed; local helper-level tests run).
+- [x] Implement permission/state helpers, explicit opt-in, bounded history, update deduplication, and daily usage limits.
+- [x] Add unit tests for connection state, can_reply, revocation, opt-in, quotas, deduplication, bounded history, legacy schema upgrade, and cross-chat isolation.
 
 ## Task 3 — Integrate Telegram Business updates
 - [x] Handle business_connection updates and persist current state.
@@ -23,8 +23,8 @@
 - [x] Fail closed on missing credentials, revoked permission, or provider errors.
 
 ## Task 5 — Verification and review
-- [ ] Run Python compile checks and unit tests in an isolated test database.
-- [ ] Review handler ordering and ensure existing bot flows are unchanged.
+- [x] Run Python compile checks and unit tests in an isolated SQLite database through GitHub Actions.
+- [x] Review Business handler ordering and keep normal dating-bot handlers unchanged.
 - [x] Document BotFather/Telegram Business setup steps and limitations.
 - [ ] Report exact tests and any unverified behavior.
 
