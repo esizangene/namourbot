@@ -763,20 +763,20 @@ async def business_secretary_reply(m: Message):
         return
     if m.chat.type != "private":
         return
+    incoming = (m.text or "").strip()[:3000]
+    if not incoming:
+        return
+    if not AI_KEY:
+        logging.warning("Business secretary is connected but AI_API_KEY is not configured")
+        return
     if not claim_business_message(db, connection_id, m.chat.id, m.message_id):
         return
     if not consume_business_quota(db, connection_id, BUSINESS_AI_DAILY_LIMIT):
         logging.warning("Business secretary daily quota reached for connection %s", connection_id)
         return
-    if not AI_KEY:
-        logging.warning("Business secretary is connected but AI_API_KEY is not configured")
-        return
 
     chat_id = m.chat.id
     history = load_history(db, connection_id, chat_id, limit=8)
-    incoming = (m.text or "").strip()[:3000]
-    if not incoming:
-        return
     history.append({"role": "user", "content": incoming})
     try:
         await bot.send_chat_action(
