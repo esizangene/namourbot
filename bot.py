@@ -25,7 +25,11 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (CallbackQuery, InlineKeyboardButton,
                            InlineKeyboardMarkup, Message)
 from dotenv import load_dotenv
-from business_secretary import init_business_schema, save_connection, connection_permissions, load_history, save_history
+from business_secretary import (
+    init_business_schema, save_connection, connection_permissions, load_history, save_history,
+    business_connections_for_owner, set_business_auto_reply,
+    claim_business_message, consume_business_quota,
+)
 
 load_dotenv()
 TOKEN = os.environ["BOT_TOKEN"]
@@ -35,6 +39,7 @@ AI_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/chat/completions")
 AI_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4o-mini")
 AI_DAILY = int(os.getenv("AI_DAILY_LIMIT", "25"))
+BUSINESS_AI_DAILY_LIMIT = max(0, int(os.getenv("BUSINESS_AI_DAILY_LIMIT", "25")))
 
 e = html.escape
 GENDERS = ["مرد", "زن", "ترنس", "گی", "لز"]
@@ -709,15 +714,59 @@ async def business_connection_update(connection):
         logging.exception("Could not persist Telegram Business connection state")
 
 
+
+@r.message(Command("business_status"))
+async def business_status_cmd(m: Message):
+    if m.chat.type != "private":
+        return
+    connections = business_connections_for_owner(db, m.from_user.id)
+    if not connections:
+        return await m.answer("هنوز هیچ اتصال Telegram Business برای این حساب ثبت نشده است.")
+    lines = ["<b>وضعیت منشی هوشمند Business</b>"]
+    for item in connections:
+        ready = bool(item["is_enabled"] and item["can_reply"])
+        enabled = bool(item["auto_reply_enabled"])
+        label = "روشن" if enabled and ready else ("خاموش" if ready else "غیرفعال/بدون مجوز پاسخ")
+        lines.append(f"• اتصال <code>{e(item['connection_id'][-8:])}</code>: {label}")
+    lines.append("\nروشن کردن: /business_on\nخاموش کردن فوری: /business_off")
+    await m.answer("\n".join(lines))
+
+
+@r.message(Command("business_on"))
+async def business_on_cmd(m: Message):
+    if m.chat.type != "private":
+        return
+    changed = set_business_auto_reply(db, m.from_user.id, True)
+    if not changed:
+        return await m.answer("اتصال فعال و دارای مجوز can_reply پیدا نشد. ابتدا حساب را از Telegram Business به نامور وصل و مجوز پاسخ‌گویی را فعال کن.")
+    await m.answer("✅ پاسخ خودکار منشی هوشمند برای اتصال‌های فعال و مجاز روشن شد.\nبرای توقف فوری دستور /business_off را بفرست.")
+
+
+@r.message(Command("business_off"))
+async def business_off_cmd(m: Message):
+    if m.chat.type != "private":
+        return
+    changed = set_business_auto_reply(db, m.from_user.id, False)
+    await m.answer("🛑 پاسخ خودکار Business خاموش شد." if changed else "پاسخ خودکار از قبل خاموش بود.")
+
+
 @r.business_message(F.text)
 async def business_secretary_reply(m: Message):
     connection_id = m.business_connection_id
     permissions = connection_permissions(db, connection_id)
-    if not permissions or not permissions["is_enabled"] or not permissions["can_reply"]:
+    if (not permissions or not permissions["is_enabled"] or not permissions["can_reply"]
+            or not permissions["auto_reply_enabled"]):
         return
     if not m.chat or not m.from_user or m.from_user.id in {bot.id, permissions["owner_id"]}:
         return
     if getattr(m, "sender_business_bot", None):
+        return
+    if m.chat.type != "private":
+        return
+    if not claim_business_message(db, connection_id, m.chat.id, m.message_id):
+        return
+    if not consume_business_quota(db, connection_id, BUSINESS_AI_DAILY_LIMIT):
+        logging.warning("Business secretary daily quota reached for connection %s", connection_id)
         return
     if not AI_KEY:
         logging.warning("Business secretary is connected but AI_API_KEY is not configured")
